@@ -14,6 +14,16 @@
     .topo p { margin: 4px 0 0; font-size: 13px; opacity: 0.9; }
     .cabecalho { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 14px; padding: 14px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 13px; line-height: 1.4; }
     .cabecalho div strong { color: #1b365d; }
+    .campo-cabecalho {
+      margin-left: 4px;
+      padding: 4px 8px;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      font-size: 12.5px;
+      background: #ffffff;
+      color: #0f172a;
+      max-width: 170px;
+    }
     .aviso { background: #eff6ff; color: #1e40af; padding: 10px 20px; font-size: 13px; border-bottom: 1px solid #dbeafe; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
     .validade-tag { background: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 6px; font-weight: bold; font-size: 12px; }
 
@@ -220,8 +230,22 @@
       <div><strong>CLIENTE:</strong> <span id="info-cliente"></span></div>
       <div><strong>CNPJ:</strong> <span id="info-cnpj"></span></div>
       <div><strong>DATA:</strong> <span id="info-data"></span></div>
-      <div><strong>FORMA DE PAG.:</strong> <span id="info-pag"></span></div>
-      <div><strong>PRAZO:</strong> <span id="info-prazo"></span></div>
+      <div>
+        <strong>FORMA DE PAG.:</strong>
+        <span id="info-pag"></span>
+        <select id="input-pag" class="campo-cabecalho" style="display:none;" onchange="sincronizarPagamentoPrazo()">
+          <option value="">Selecione...</option>
+          <option value="BOLETO">BOLETO</option>
+          <option value="PIX">PIX</option>
+          <option value="CARTÃO">CARTÃO</option>
+          <option value="A VISTA">A VISTA</option>
+        </select>
+      </div>
+      <div>
+        <strong>PRAZO:</strong>
+        <span id="info-prazo"></span>
+        <input type="text" id="input-prazo" class="campo-cabecalho" style="display:none;" placeholder="Ex.: 001, 21 DIAS" oninput="sincronizarPagamentoPrazo()">
+      </div>
     </div>
     <div class="aviso">
       <span>Altere apenas a quantidade (<strong>QTD</strong>). Os valores são calculados automaticamente.</span>
@@ -271,6 +295,10 @@
     const API_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbwGk5ARgPyV1P-0QVfdEJtKLoQLkAFpuEzw_GGpBKnH_iEaopjqSlrjQ5xG3_kfjw/exec";
     const WHATSAPP_PADRAO = "5562999678523";
 
+    // Preenchimento padrão caso o JSON venha com formaPag / prazo vazios:
+    const FORMA_PAG_PADRAO = ""; // Ex.: "BOLETO" ou deixe "" para escolher na tela
+    const PRAZO_PADRAO = "";     // Ex.: "21 DIAS" ou "001" ou deixe "" para digitar na tela
+
     const params = new URLSearchParams(window.location.search);
     const FILE_ID = (params.get("id") || "").trim();
     let DADOS_ORIGINAIS = null;
@@ -303,17 +331,66 @@
     }
 
     function obterFormaPag(p) {
-      if (!p) return "";
-      return limparCampoTexto(
+      if (!p) return FORMA_PAG_PADRAO;
+      const raw = limparCampoTexto(
         p.formaPag || p.forma_pag || p.formaPagamento || p.forma_pagamento || p.pagamento
       );
+      return raw || FORMA_PAG_PADRAO;
     }
 
     function obterPrazo(p) {
-      if (!p) return "";
-      return limparCampoTexto(
+      if (!p) return PRAZO_PADRAO;
+      const raw = limparCampoTexto(
         p.prazo || p.prazoPag || p.prazo_pagamento || p.prazoPagamento || p.condicaoPrazo
       );
+      return raw || PRAZO_PADRAO;
+    }
+
+    function configurarCamposPagamentoPrazo(p) {
+      const pagInicial = obterFormaPag(p);
+      const prazoInicial = obterPrazo(p);
+
+      const spanPag = document.getElementById("info-pag");
+      const selPag = document.getElementById("input-pag");
+      const spanPrazo = document.getElementById("info-prazo");
+      const inpPrazo = document.getElementById("input-prazo");
+
+      if (pagInicial) {
+        spanPag.textContent = pagInicial;
+        spanPag.style.display = "inline";
+        selPag.style.display = "none";
+        selPag.value = pagInicial;
+      } else {
+        spanPag.textContent = "";
+        spanPag.style.display = "none";
+        selPag.style.display = "inline-block";
+        selPag.value = "";
+      }
+
+      if (prazoInicial) {
+        spanPrazo.textContent = prazoInicial;
+        spanPrazo.style.display = "inline";
+        inpPrazo.style.display = "none";
+        inpPrazo.value = prazoInicial;
+      } else {
+        spanPrazo.textContent = "";
+        spanPrazo.style.display = "none";
+        inpPrazo.style.display = "inline-block";
+        inpPrazo.value = "";
+      }
+    }
+
+    function sincronizarPagamentoPrazo() {
+      if (!DADOS_ORIGINAIS) return;
+      const selPag = document.getElementById("input-pag");
+      const inpPrazo = document.getElementById("input-prazo");
+
+      if (selPag && selPag.style.display !== "none") {
+        DADOS_ORIGINAIS.formaPag = limparCampoTexto(selPag.value);
+      }
+      if (inpPrazo && inpPrazo.style.display !== "none") {
+        DADOS_ORIGINAIS.prazo = limparCampoTexto(inpPrazo.value);
+      }
     }
 
     function obterWhatsappDestino(p) {
@@ -387,6 +464,7 @@
     }
 
     function coletarPedidoAtualizado() {
+      sincronizarPagamentoPrazo();
       const itens = [];
       let totalGeral = 0;
       (DADOS_ORIGINAIS.itens || []).forEach(function (item, idx) {
@@ -449,7 +527,15 @@
       }
 
       const pedido = coletarPedidoAtualizado();
-      let texto = "*PEDIDO CONFIRMADO - " + pedido.cliente + "*\n\n";
+      let texto = "*PEDIDO CONFIRMADO - " + pedido.cliente + "*\n";
+      if (pedido.formaPag) {
+        texto += "*FORMA DE PAG.:* " + pedido.formaPag + "\n";
+      }
+      if (pedido.prazo) {
+        texto += "*PRAZO:* " + pedido.prazo + "\n";
+      }
+      texto += "\n";
+
       pedido.itens.forEach(function (item) {
         if (item.qtd > 0) {
           texto += "• *" + item.qtd + "x* " + item.produto + " (" + formatarMoeda(item.subtotal) + ")\n";
@@ -639,8 +725,7 @@
       document.getElementById("info-cliente").textContent = p.cliente || "";
       document.getElementById("info-cnpj").textContent = p.cnpj || "";
       document.getElementById("info-data").textContent = p.dataPedido || "";
-      document.getElementById("info-pag").textContent = obterFormaPag(p);
-      document.getElementById("info-prazo").textContent = obterPrazo(p);
+      configurarCamposPagamentoPrazo(p);
       document.getElementById("info-validade").textContent = p.expiraTexto ? ("Válido até " + p.expiraTexto) : "";
 
       TEM_CATEGORIAS = p.itens.some(function (item) {
