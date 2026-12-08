@@ -269,6 +269,7 @@
 
   <script>
     const API_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbwGk5ARgPyV1P-0QVfdEJtKLoQLkAFpuEzw_GGpBKnH_iEaopjqSlrjQ5xG3_kfjw/exec";
+    const WHATSAPP_PADRAO = "5562999678523";
 
     const params = new URLSearchParams(window.location.search);
     const FILE_ID = (params.get("id") || "").trim();
@@ -294,6 +295,31 @@
         .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase()
         .trim();
+    }
+
+    function limparCampoTexto(valor) {
+      if (valor === null || valor === undefined) return "";
+      return String(valor).trim();
+    }
+
+    function obterFormaPag(p) {
+      if (!p) return "";
+      return limparCampoTexto(
+        p.formaPag || p.forma_pag || p.formaPagamento || p.forma_pagamento || p.pagamento
+      );
+    }
+
+    function obterPrazo(p) {
+      if (!p) return "";
+      return limparCampoTexto(
+        p.prazo || p.prazoPag || p.prazo_pagamento || p.prazoPagamento || p.condicaoPrazo
+      );
+    }
+
+    function obterWhatsappDestino(p) {
+      const bruto = (p && p.whatsapp) ? String(p.whatsapp) : WHATSAPP_PADRAO;
+      const somenteDigitos = bruto.replace(/\D/g, "");
+      return somenteDigitos || WHATSAPP_PADRAO;
     }
 
     function mostrarExpirado(cliente, expiraTexto) {
@@ -376,8 +402,8 @@
         cliente: DADOS_ORIGINAIS.cliente,
         cnpj: DADOS_ORIGINAIS.cnpj,
         dataPedido: DADOS_ORIGINAIS.dataPedido,
-        formaPag: DADOS_ORIGINAIS.formaPag,
-        prazo: DADOS_ORIGINAIS.prazo,
+        formaPag: obterFormaPag(DADOS_ORIGINAIS),
+        prazo: obterPrazo(DADOS_ORIGINAIS),
         totalGeral: totalGeral,
         itens: itens
       };
@@ -431,7 +457,7 @@
       });
       texto += "\n*VALOR TOTAL: " + formatarMoeda(pedido.totalGeral) + "*";
 
-      const destino = DADOS_ORIGINAIS.whatsapp || "";
+      const destino = obterWhatsappDestino(DADOS_ORIGINAIS);
       const urlWhats = "https://api.whatsapp.com/send?phone=" + destino + "&text=" + encodeURIComponent(texto);
       window.open(urlWhats, "_blank");
     }
@@ -613,8 +639,8 @@
       document.getElementById("info-cliente").textContent = p.cliente || "";
       document.getElementById("info-cnpj").textContent = p.cnpj || "";
       document.getElementById("info-data").textContent = p.dataPedido || "";
-      document.getElementById("info-pag").textContent = p.formaPag || "";
-      document.getElementById("info-prazo").textContent = p.prazo || "";
+      document.getElementById("info-pag").textContent = obterFormaPag(p);
+      document.getElementById("info-prazo").textContent = obterPrazo(p);
       document.getElementById("info-validade").textContent = p.expiraTexto ? ("Válido até " + p.expiraTexto) : "";
 
       TEM_CATEGORIAS = p.itens.some(function (item) {
