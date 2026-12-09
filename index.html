@@ -94,6 +94,30 @@
       color: #ffffff;
       border-color: #1b365d;
     }
+    .aba-cat.aba-sugeridos {
+      border-color: #f59e0b;
+      background: #fffbeb;
+      color: #92400e;
+    }
+    .aba-cat.aba-sugeridos.ativa {
+      background: #d97706;
+      color: #ffffff;
+      border-color: #d97706;
+    }
+    .badge-sugerido {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 1px 6px;
+      border-radius: 6px;
+      margin-bottom: 4px;
+      margin-left: 4px;
+      text-transform: uppercase;
+      vertical-align: middle;
+    }
     .sem-resultado {
       text-align: center;
       padding: 24px 16px;
@@ -268,7 +292,7 @@
   </div>
 
   <script>
-    const API_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbwGk5ARgPyV1P-0QVfdEJtKLoQLkAFpuEzw_GGpBKnH_iEaopjqSlrjQ5xG3_kfjw/exec";
+    const API_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbxhPWX0ZWnqx0NIYEq7M3WtzhUqggFlv9nKAzBysNDt-vE5jH52ulWG8PvV3exO/exec";
     const WHATSAPP_PADRAO = "5562999678523";
 
     // Valores fixos usados apenas quando o JSON vier com formaPag / prazo vazios:
@@ -280,6 +304,7 @@
     let DADOS_ORIGINAIS = null;
     let TEM_CATEGORIAS = false;
     let QTD_POR_INDICE = {};
+    let FILTRO_SUGERIDOS_ATIVO = false;
 
     function formatarMoeda(v) {
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -304,6 +329,24 @@
     function limparCampoTexto(valor) {
       if (valor === null || valor === undefined) return "";
       return String(valor).trim();
+    }
+
+    function extrairCodigoItem(texto) {
+      const str = String(texto || "").trim();
+      const match = str.match(/^(\d+)/);
+      return match ? match[1] : str.toUpperCase();
+    }
+
+    function itemEhSugerido(item, pedido) {
+      if (!item) return false;
+      if (item.sugerido === true) return true;
+      if (!pedido || !Array.isArray(pedido.sugeridos) || pedido.sugeridos.length === 0) return false;
+      const nomeItem = String(item.produto || item.descricao || "").trim();
+      const codItem = extrairCodigoItem(nomeItem);
+      return pedido.sugeridos.some(function (sug) {
+        const s = String(sug || "").trim();
+        return s === nomeItem || (codItem && extrairCodigoItem(s) === codItem);
+      });
     }
 
     function obterFormaPag(p) {
@@ -480,27 +523,52 @@
       const containerAbas = document.getElementById("abas-categorias");
       const barra = document.getElementById("barra-navegacao");
       const gruposUnicos = [];
+      let qtdSugeridos = 0;
 
       itens.forEach(function (item) {
         const g = String(item.grupo || "").trim();
         if (g && gruposUnicos.indexOf(g) === -1) {
           gruposUnicos.push(g);
         }
+        if (itemEhSugerido(item, DADOS_ORIGINAIS)) {
+          qtdSugeridos++;
+        }
       });
 
       barra.style.display = "flex";
-      if (gruposUnicos.length === 0) {
+      if (gruposUnicos.length === 0 && qtdSugeridos === 0) {
         containerAbas.style.display = "none";
         return;
       }
 
       containerAbas.style.display = "flex";
       let html = '<button type="button" class="aba-cat ativa" onclick="irParaCategoria(\'\', this)">TODAS</button>';
+
+      if (qtdSugeridos > 0) {
+        html += '<button type="button" class="aba-cat aba-sugeridos" onclick="irParaSugeridos(this)">&#9733; PRODUTOS SUGERIDOS (' + qtdSugeridos + ')</button>';
+      }
+
       gruposUnicos.forEach(function (grupo) {
         const argSeguro = encodeURIComponent(grupo);
         html += '<button type="button" class="aba-cat" onclick="irParaCategoria(decodeURIComponent(\'' + argSeguro + '\'), this)">' + escaparHtml(grupo) + '</button>';
       });
       containerAbas.innerHTML = html;
+    }
+
+    function irParaSugeridos(botaoClicado) {
+      document.querySelectorAll(".aba-cat").forEach(function (btn) {
+        btn.classList.remove("ativa");
+      });
+      if (botaoClicado) {
+        botaoClicado.classList.add("ativa");
+      }
+
+      FILTRO_SUGERIDOS_ATIVO = true;
+      const termoAtual = document.getElementById("campo-busca").value;
+      renderizarListaItens(termoAtual);
+
+      const topoBarra = document.getElementById("barra-navegacao");
+      window.scrollTo({ top: Math.max(0, topoBarra.offsetTop - 8), behavior: "smooth" });
     }
 
     function irParaCategoria(grupo, botaoClicado) {
@@ -509,6 +577,12 @@
       });
       if (botaoClicado) {
         botaoClicado.classList.add("ativa");
+      }
+
+      if (FILTRO_SUGERIDOS_ATIVO) {
+        FILTRO_SUGERIDOS_ATIVO = false;
+        const termoAtual = document.getElementById("campo-busca").value;
+        renderizarListaItens(termoAtual);
       }
 
       if (!grupo) {
@@ -532,6 +606,11 @@
 
       const entradasFiltradas = [];
       DADOS_ORIGINAIS.itens.forEach(function (item, idx) {
+        const ehSug = itemEhSugerido(item, DADOS_ORIGINAIS);
+        if (FILTRO_SUGERIDOS_ATIVO && !ehSug) {
+          return;
+        }
+
         const nome = String(item.produto || item.descricao || "").trim();
         const grupo = String(item.grupo || "").trim();
         const bate = !termoNorm ||
@@ -539,7 +618,7 @@
           normalizarTexto(grupo).indexOf(termoNorm) !== -1;
 
         if (bate) {
-          entradasFiltradas.push({ item: item, idxOriginal: idx, grupo: grupo });
+          entradasFiltradas.push({ item: item, idxOriginal: idx, grupo: grupo, ehSugerido: ehSug });
         }
       });
 
@@ -586,12 +665,17 @@
           ? '<div class="badge-cat-mobile">' + escaparHtml(grupoAtual) + '</div>'
           : '';
 
+        const badgeSugeridoHtml = entry.ehSugerido
+          ? '<span class="badge-sugerido">&#9733; Sugerido</span>'
+          : '';
+
         return (
           '<tr data-grupo="' + escaparHtml(grupoAtual) + '" class="' + (isNovoGrupo ? 'inicio-grupo' : '') + '">' +
             celulaPrimeiraCol +
             '<td class="col-foto">' + fotoHtml + '</td>' +
             '<td class="col-prod">' +
               badgeCategoriaMobile +
+              badgeSugeridoHtml +
               '<div class="prod-nome">' + escaparHtml(item.produto || item.descricao || "") + '</div>' +
               '<div class="preco-mobile">Unitário: <strong>' + precoFmt + '</strong></div>' +
             '</td>' +
@@ -641,6 +725,7 @@
       }
 
       DADOS_ORIGINAIS = p;
+      FILTRO_SUGERIDOS_ATIVO = false;
       QTD_POR_INDICE = {};
       p.itens.forEach(function (item, idx) {
         QTD_POR_INDICE[idx] = Number(item.qtd) || 0;
