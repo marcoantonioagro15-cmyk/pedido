@@ -150,11 +150,13 @@
     .badge-cat-mobile { display: none; }
     .col-foto { text-align: center; width: 68px; }
     .col-qtd { text-align: center; width: 136px; }
-    .col-preco { text-align: right; white-space: nowrap; width: 100px; }
+    .col-preco { text-align: right; white-space: nowrap; width: 105px; }
     .col-sub { text-align: right; font-weight: bold; white-space: nowrap; width: 110px; color: #1b365d; }
     .prod-img { width: 56px; height: 56px; object-fit: contain; border-radius: 6px; border: 1px solid #e2e8f0; background: #ffffff; display: block; margin: 0 auto; }
     .sem-img { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; text-align: center; color: #94a3b8; background: #f8fafc; border-radius: 6px; border: 1px dashed #cbd5e1; margin: 0 auto; font-size: 10px; padding: 2px; }
     .preco-mobile, .sub-label-mobile { display: none; }
+    .preco-cx-desktop { font-weight: bold; color: #0f172a; }
+    .preco-unit-info { display: block; font-size: 11.5px; color: #64748b; font-weight: normal; margin-top: 2px; }
     .qtd-box { display: inline-flex; align-items: center; gap: 5px; }
     .btn-qtd { width: 32px; height: 32px; border: 1px solid #94a3b8; background: #e2e8f0; color: #0f172a; border-radius: 6px; font-weight: bold; font-size: 18px; line-height: 1; cursor: pointer; touch-action: manipulation; }
     .btn-qtd:active { background: #cbd5e1; }
@@ -638,6 +640,9 @@
         const qtdAtual = parseFloat(QTD_POR_INDICE[idx] !== undefined ? QTD_POR_INDICE[idx] : (item.qtd || 0)) || 0;
         const precoUnit = parseFloat(item.preco) || 0;
         const precoFmt = formatarMoeda(precoUnit);
+        const valorUnitarioItem = parseFloat(item.precoUnitario || item.preco_unit || item.valorUnitario) || 0;
+        const textoUnitMobile = valorUnitarioItem > 0 ? ' &bull; Unit: <strong>' + formatarMoeda(valorUnitarioItem) + '</strong>' : '';
+        const textoUnitDesktop = valorUnitarioItem > 0 ? '<span class="preco-unit-info">Unit: ' + formatarMoeda(valorUnitarioItem) + '</span>' : '';
         const numItem = item.numero || (idx + 1);
         const isNovoGrupo = TEM_CATEGORIAS && (pos === 0 || grupoAtual !== entradasFiltradas[pos - 1].grupo);
 
@@ -677,7 +682,7 @@
               badgeCategoriaMobile +
               badgeSugeridoHtml +
               '<div class="prod-nome">' + escaparHtml(item.produto || item.descricao || "") + '</div>' +
-              '<div class="preco-mobile">CX/FD: <strong>' + precoFmt + '</strong></div>' +
+              '<div class="preco-mobile">CX/FD: <strong>' + precoFmt + '</strong>' + textoUnitMobile + '</div>' +
             '</td>' +
             '<td class="col-qtd">' +
               '<div class="qtd-box">' +
@@ -686,7 +691,7 @@
                 '<button type="button" class="btn-qtd" aria-label="Aumentar" onclick="mudarQtd(this, 1)">+</button>' +
               '</div>' +
             '</td>' +
-            '<td class="col-preco">' + precoFmt + '</td>' +
+            '<td class="col-preco"><span class="preco-cx-desktop">' + precoFmt + '</span>' + textoUnitDesktop + '</td>' +
             '<td class="col-sub">' +
               '<span class="sub-label-mobile">Subtotal</span>' +
               '<span class="subtotal">' + formatarMoeda(qtdAtual * precoUnit) + '</span>' +
