@@ -214,7 +214,7 @@
       .prod-img, .sem-img { width: 66px; height: 66px; }
       .col-prod { grid-area: prod; text-align: left; }
       .prod-nome { font-size: 13.5px; font-weight: bold; color: #0f172a; line-height: 1.3; word-break: break-word; }
-      .preco-mobile { display: block; margin-top: 4px; font-size: 12.5px; color: #475569; }
+      .preco-mobile { display: block; margin-top: 4px; font-size: 12.5px; color: #475569; line-height: 1.35; }
       .col-preco { display: none; }
       .col-qtd { grid-area: qtd; text-align: left; }
       .btn-qtd { width: 38px; height: 38px; font-size: 20px; border-radius: 8px; }
@@ -641,7 +641,7 @@
         const precoUnit = parseFloat(item.preco) || 0;
         const precoFmt = formatarMoeda(precoUnit);
         const valorUnitarioItem = parseFloat(item.precoUnitario || item.preco_unit || item.valorUnitario) || 0;
-        const textoUnitMobile = valorUnitarioItem > 0 ? ' &bull; Unit: <strong>' + formatarMoeda(valorUnitarioItem) + '</strong>' : '';
+        const textoUnitMobile = valorUnitarioItem > 0 ? '<br>Unit: <strong>' + formatarMoeda(valorUnitarioItem) + '</strong>' : '';
         const textoUnitDesktop = valorUnitarioItem > 0 ? '<span class="preco-unit-info">Unit: ' + formatarMoeda(valorUnitarioItem) + '</span>' : '';
         const numItem = item.numero || (idx + 1);
         const isNovoGrupo = TEM_CATEGORIAS && (pos === 0 || grupoAtual !== entradasFiltradas[pos - 1].grupo);
